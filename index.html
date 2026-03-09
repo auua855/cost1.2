@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Cloud Billing Viewer</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Material Icons -->
+  <link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+  <!-- Google Identity Services -->
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+
+<body>
+  <div class="app-container">
+    <header class="app-header">
+      <h1 id="page-title">ダッシュボード</h1>
+    </header>
+
+    <main class="app-main">
+      <!-- Dashboard Section -->
+      <section id="dashboard" class="page-section active">
+        <div class="summary-cards">
+          <div class="card glass-effect">
+            <h3>今月のコスト</h3>
+            <div class="cost-value">¥12,450</div>
+            <div class="cost-trend up"><span class="material-icons-round">arrow_upward</span> 12.5%</div>
+          </div>
+          <div class="card glass-effect" id="toggleViewModeBtn"
+            style="display: flex; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; transition: background 0.2s;">
+            <span class="material-icons-round" id="viewModeIcon"
+              style="font-size: 2rem; color: var(--primary); margin-bottom: 4px;">calendar_view_day</span>
+            <div style="font-size: 0.9rem; font-weight: 500;" id="viewModeText">1日表示</div>
+          </div>
+        </div>
+
+        <div class="chart-container glass-effect">
+          <div class="chart-hint">グラフの棒をタップして内訳を表示👆</div>
+          <div style="position: relative; flex: 1; display: flex; align-items: center;">
+            <button id="prevDayBtn" class="chart-nav-btn" style="display: none;"><span
+                class="material-icons-round">chevron_left</span></button>
+            <div style="flex: 1; height: 100%; position: relative;">
+              <canvas id="dailyCostChart"></canvas>
+            </div>
+            <button id="nextDayBtn" class="chart-nav-btn" style="display: none;"><span
+                class="material-icons-round">chevron_right</span></button>
+          </div>
+        </div>
+
+        <div class="list-container glass-effect">
+          <h3>サービス別コスト</h3>
+          <ul class="service-list">
+            <li>
+              <div class="service-info">
+                <span class="service-name">Compute Engine</span>
+                <span class="service-cost">¥8,200</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress" style="width: 65%;"></div>
+              </div>
+            </li>
+            <li>
+              <div class="service-info">
+                <span class="service-name">Cloud SQL</span>
+                <span class="service-cost">¥3,150</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress" style="width: 25%;"></div>
+              </div>
+            </li>
+            <li>
+              <div class="service-info">
+                <span class="service-name">Cloud Storage</span>
+                <span class="service-cost">¥1,100</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress" style="width: 10%;"></div>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- Settings Section -->
+      <section id="settings" class="page-section">
+        <div class="card glass-effect form-card">
+          <h2>API設定</h2>
+          <p class="description">Google Cloudの課金データを取得するための設定情報を入力してください。</p>
+
+          <div class="form-group">
+            <label for="clientId">OAuth クライアント ID</label>
+            <input type="text" id="clientId" placeholder="例: 123456789-abc.apps.googleusercontent.com">
+          </div>
+
+          <div class="form-group">
+            <label for="projectId">Google Cloud プロジェクト ID</label>
+            <input type="text" id="projectId" placeholder="例: my-first-project-123456">
+          </div>
+
+          <div class="form-group">
+            <label for="datasetId">BigQuery データセット名</label>
+            <input type="text" id="datasetId" placeholder="例: dataset">
+            <div class="form-hint" style="font-size: 0.75rem; color: var(--text-muted); margin-top: 4px;">
+              ※テーブル名は標準の「gcp_billing_export_v1_...」を自動検索します</div>
+          </div>
+
+          <button id="saveSettingsBtn" class="primary-btn">設定を保存</button>
+        </div>
+
+        <div class="card glass-effect info-card">
+          <h3>認証とデータ取得</h3>
+          <p class="description" id="authStatusText">設定内容を保存後、Googleでログインしてデータを取得します。</p>
+          <div id="g_id_onload" style="display: none;"></div>
+          <button id="authBtn" class="secondary-btn" disabled>Googleでログインして取得</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- SKU Modal (Bottom Sheet) -->
+    <div id="skuModal" class="modal-overlay">
+      <div class="bottom-sheet glass-effect">
+        <div class="sheet-header">
+          <div>
+            <h3 id="skuModalTitle">内訳</h3>
+            <p id="skuModalTotal" style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;"></p>
+          </div>
+          <button id="closeSkuModal" class="icon-btn"><span class="material-icons-round">close</span></button>
+        </div>
+        <div class="sheet-content">
+          <ul id="skuList" class="sku-list">
+            <!-- JSで動的に追加 -->
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <nav class="bottom-nav glass-effect">
+      <button class="nav-item active" data-target="dashboard">
+        <span class="material-icons-round">space_dashboard</span>
+        <span>ダッシュボード</span>
+      </button>
+      <button class="nav-item" data-target="settings">
+        <span class="material-icons-round">settings</span>
+        <span>設定</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js')
+          .then(reg => console.log('SW registered!', reg))
+          .catch(err => console.log('SW registration failed', err));
+      });
+    }
+  </script>
+</body>
+
+</html>
